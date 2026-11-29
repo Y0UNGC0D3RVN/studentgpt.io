@@ -26,9 +26,9 @@ import { firebaseConfig } from "./firebase-config.js";
 
 const SETTINGS_KEY = "studentgpt.uiSettings";
 const DEFAULT_SETTINGS = {
-    theme: "slate",
-    accent: "#3b82f6",
-    accentHover: "#2563eb",
+    theme: "light",
+    accent: "#2563eb",
+    accentHover: "#1d4ed8",
     density: "balanced",
     fontSize: "0.95rem",
     aiTemp: "0.4"
@@ -185,11 +185,7 @@ function loadSettings() {
 
 function applySettings(settings) {
     const root = document.documentElement;
-    if (settings.theme && settings.theme !== "slate") {
-        root.setAttribute("data-theme", settings.theme);
-    } else {
-        root.removeAttribute("data-theme");
-    }
+    root.setAttribute("data-theme", settings.theme || DEFAULT_SETTINGS.theme);
 
     if (settings.density && settings.density !== "balanced") {
         root.setAttribute("data-density", settings.density);

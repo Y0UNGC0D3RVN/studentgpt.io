@@ -26,18 +26,22 @@ const MAX_HISTORY_MESSAGES = 16;
 
 // ---- DOM ----
 const messagesEl = document.querySelector("#messages");
+const mainPanel = document.querySelector("#mainPanel");
 const emptyStateEl = document.querySelector("#emptyState");
 const promptInput = document.querySelector("#promptInput");
 const sendButton = document.querySelector("#sendButton");
 const newChatButton = document.querySelector("#newChatButton");
+const pinnedList = document.querySelector("#pinnedList");
 const historyList = document.querySelector("#historyList");
 const statusPill = document.querySelector("#statusPill");
 const statusDot = document.querySelector("#statusDot");
 const statusText = document.querySelector("#statusText");
 const modelBadge = document.querySelector("#modelBadge");
 const syncStatusEl = document.querySelector("#syncStatus");
+const appShell = document.querySelector("#appShell");
 const sidebarEl = document.querySelector("#sidebar");
 const sidebarToggle = document.querySelector("#sidebarToggle");
+const collapseSidebarBtn = document.querySelector("#collapseSidebarBtn");
 const sidebarBackdrop = document.querySelector("#sidebarBackdrop");
 
 // ---- App state ----
@@ -250,6 +254,7 @@ function syncToCloud(convo) {
     setDoc(conversationDoc(convo.id), {
         title: convo.title || "New chat",
         messages: convo.messages,
+        pinned: Boolean(convo.pinned),
         updatedAt: convo.updatedAt || Date.now()
     })
         .then(() => setSync("synced", "Synced"))
@@ -283,6 +288,7 @@ async function loadFromCloud() {
                 id: entry.id,
                 title: data.title || "New chat",
                 messages: Array.isArray(data.messages) ? data.messages : [],
+                pinned: Boolean(data.pinned),
                 updatedAt: data.updatedAt || 0
             });
         });
@@ -322,7 +328,7 @@ function titleFrom(text) {
 
 function createConversation() {
     confirmingDeleteId = null;
-    const convo = { id: newId(), title: "New chat", messages: [], updatedAt: Date.now() };
+    const convo = { id: newId(), title: "New chat", messages: [], pinned: false, updatedAt: Date.now() };
     conversations.unshift(convo);
     activeId = convo.id;
     saveConversations();
@@ -330,6 +336,15 @@ function createConversation() {
     renderMessages();
     closeMobileSidebar();
     promptInput?.focus();
+}
+
+function togglePinConversation(id) {
+    const convo = conversations.find((c) => c.id === id);
+    if (!convo) return;
+    convo.pinned = !convo.pinned;
+    saveConversations();
+    syncToCloud(convo);
+    renderHistory();
 }
 
 function selectConversation(id) {
@@ -359,57 +374,95 @@ function deleteConversation(id) {
 
 // ============ RENDERING ============
 
+function buildHistoryItem(convo) {
+    const li = document.createElement("li");
+    if (convo.id === activeId) li.classList.add("active");
+    if (convo.pinned) li.classList.add("pinned");
+
+    const title = document.createElement("span");
+    title.className = "history-title";
+    title.textContent = convo.title || "New chat";
+    li.appendChild(title);
+
+    const actions = document.createElement("span");
+    actions.className = "history-actions";
+
+    const pin = document.createElement("button");
+    pin.className = "history-pin" + (convo.pinned ? " active" : "");
+    pin.type = "button";
+    pin.innerHTML =
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="' +
+        (convo.pinned ? "currentColor" : "none") +
+        '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
+    pin.title = convo.pinned ? "Unpin conversation" : "Pin conversation";
+    pin.setAttribute("aria-label", convo.pinned ? "Unpin conversation" : "Pin conversation");
+    pin.addEventListener("click", (event) => {
+        event.stopPropagation();
+        togglePinConversation(convo.id);
+    });
+    actions.appendChild(pin);
+
+    const awaitingConfirm = confirmingDeleteId === convo.id;
+    const del = document.createElement("button");
+    del.className = "history-delete" + (awaitingConfirm ? " confirm" : "");
+    del.type = "button";
+    del.textContent = awaitingConfirm ? "Delete?" : "×";
+    del.title = awaitingConfirm ? "Click again to confirm" : "Delete conversation";
+    del.setAttribute("aria-label", awaitingConfirm ? "Confirm delete" : "Delete conversation");
+    del.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (confirmingDeleteId === convo.id) {
+            confirmingDeleteId = null;
+            deleteConversation(convo.id);
+        } else {
+            confirmingDeleteId = convo.id;
+            renderHistory();
+        }
+    });
+    actions.appendChild(del);
+
+    li.appendChild(actions);
+
+    li.addEventListener("click", () => {
+        if (confirmingDeleteId) {
+            confirmingDeleteId = null;
+            renderHistory();
+        }
+        selectConversation(convo.id);
+    });
+
+    return li;
+}
+
 function renderHistory() {
     if (!historyList) return;
     historyList.innerHTML = "";
+    if (pinnedList) pinnedList.innerHTML = "";
 
-    if (!conversations.length) {
+    const pinned = conversations.filter((c) => c.pinned);
+    const recent = conversations.filter((c) => !c.pinned);
+
+    if (pinnedList) {
+        if (!pinned.length) {
+            const emptyPin = document.createElement("li");
+            emptyPin.className = "history-empty";
+            emptyPin.textContent = "No pinned chats";
+            pinnedList.appendChild(emptyPin);
+        } else {
+            pinned.forEach((convo) => pinnedList.appendChild(buildHistoryItem(convo)));
+        }
+    }
+
+    if (!recent.length) {
         const empty = document.createElement("li");
         empty.className = "history-empty";
-        empty.textContent = "No conversations yet";
+        empty.textContent = pinned.length ? "No other chats" : "No conversations yet";
         historyList.appendChild(empty);
         return;
     }
 
-    conversations.forEach((convo) => {
-        const li = document.createElement("li");
-        if (convo.id === activeId) li.classList.add("active");
-
-        const title = document.createElement("span");
-        title.className = "history-title";
-        title.textContent = convo.title || "New chat";
-        li.appendChild(title);
-
-        const awaitingConfirm = confirmingDeleteId === convo.id;
-        const del = document.createElement("button");
-        del.className = "history-delete" + (awaitingConfirm ? " confirm" : "");
-        del.type = "button";
-        del.textContent = awaitingConfirm ? "Delete?" : "×";
-        del.title = awaitingConfirm ? "Click again to confirm" : "Delete conversation";
-        del.setAttribute("aria-label", awaitingConfirm ? "Confirm delete" : "Delete conversation");
-        li.appendChild(del);
-
-        li.addEventListener("click", () => {
-            if (confirmingDeleteId) {
-                confirmingDeleteId = null;
-                renderHistory();
-            }
-            selectConversation(convo.id);
-        });
-
-        del.addEventListener("click", (event) => {
-            event.stopPropagation();
-            if (confirmingDeleteId === convo.id) {
-                confirmingDeleteId = null;
-                deleteConversation(convo.id);
-            } else {
-                confirmingDeleteId = convo.id;
-                renderHistory();
-            }
-        });
-
-        historyList.appendChild(li);
-    });
+    recent.forEach((convo) => historyList.appendChild(buildHistoryItem(convo)));
 }
 
 function scrollToBottom() {
@@ -497,6 +550,7 @@ function renderMessages() {
     const convo = activeConversation();
     const hasMessages = Boolean(convo && convo.messages.length);
 
+    mainPanel?.classList.toggle("has-messages", hasMessages);
     if (emptyStateEl) {
         emptyStateEl.hidden = hasMessages;
     }
@@ -525,6 +579,7 @@ async function sendMessage() {
     }
 
     if (emptyStateEl) emptyStateEl.hidden = true;
+    mainPanel?.classList.add("has-messages");
 
     appendBubble("user", text);
     convo.messages.push({ role: "user", content: text });
@@ -699,8 +754,15 @@ function init() {
     });
 
     sidebarToggle?.addEventListener("click", () => {
-        sidebarEl?.classList.toggle("open");
-        sidebarBackdrop?.classList.toggle("show");
+        if (window.innerWidth <= 860) {
+            sidebarEl?.classList.toggle("open");
+            sidebarBackdrop?.classList.toggle("show");
+        } else {
+            appShell?.classList.toggle("sidebar-collapsed");
+        }
+    });
+    collapseSidebarBtn?.addEventListener("click", () => {
+        appShell?.classList.toggle("sidebar-collapsed");
     });
     sidebarBackdrop?.addEventListener("click", closeMobileSidebar);
 
