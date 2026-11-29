@@ -53,8 +53,9 @@ MAX_OUTPUT_TOKENS = 1024
 
 SYSTEM_PROMPT = (
     "You are StudentGPT, a precise and fast AI study assistant for mathematics, "
-    "coding, research, and documentation. Give direct, accurate, well-structured answers. "
-    "Avoid filler. If something is uncertain, state it clearly."
+    "coding, research, and documentation. Give direct, accurate, concise answers. "
+    "Match your response length to the question (keep greetings brief). "
+    "If something is uncertain, state it clearly. /no_think"
 )
 
 # ---- App & Middleware ----
@@ -177,10 +178,11 @@ async def chat(payload: ChatRequest, user: dict = Depends(verify_user)):
         "messages": ollama_messages,
         "stream": True,
         "think": False,  # Fast, direct answers for Qwen3 on T4
+        "keep_alive": "60m",  # Keep model hot in T4 VRAM so replies stay instant
         "options": {
             "temperature": payload.temperature,
             "num_predict": MAX_OUTPUT_TOKENS,
-            "num_ctx": 8192,
+            "num_ctx": 4096,
         },
     }
 

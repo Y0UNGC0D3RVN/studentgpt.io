@@ -413,7 +413,66 @@ function renderHistory() {
 }
 
 function scrollToBottom() {
-    if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
+    const scrollContainer = messagesEl?.closest(".chat-scroll") || messagesEl;
+    if (scrollContainer) scrollContainer.scrollTop = scrollContainer.scrollHeight;
+}
+
+function renderAssistantContent(bubble, rawText) {
+    const text = typeof rawText === "string" ? rawText : "";
+    const hasMarked = typeof window !== "undefined" && typeof window.marked?.parse === "function";
+    const hasPurify = typeof window !== "undefined" && typeof window.DOMPurify?.sanitize === "function";
+    const hasKatex = typeof window !== "undefined" && typeof window.katex?.renderToString === "function";
+
+    if (!hasMarked || !hasPurify) {
+        bubble.textContent = text;
+        return;
+    }
+
+    // 1. Protect code blocks/spans so $ inside code is never treated as math
+    const codeSlots = [];
+    let working = text.replace(/```[\s\S]*?```|`[^`\n]+`/g, (match) => {
+        const idx = codeSlots.length;
+        codeSlots.push(match);
+        return `@@CODE_SLOT_${idx}@@`;
+    });
+
+    // 2. Extract LaTeX math ($$...$$, \[...\], \(...\), and inline $...$) before Markdown
+    const mathSlots = [];
+    const stashMath = (expr, displayMode) => {
+        const idx = mathSlots.length;
+        mathSlots.push({ expr: expr.trim(), displayMode });
+        return `@@MATH_SLOT_${idx}@@`;
+    };
+
+    working = working.replace(/\$\$([\s\S]+?)\$\$/g, (_, expr) => stashMath(expr, true));
+    working = working.replace(/\\\[([\s\S]+?)\\\]/g, (_, expr) => stashMath(expr, true));
+    working = working.replace(/\\\(([\s\S]+?)\\\)/g, (_, expr) => stashMath(expr, false));
+    working = working.replace(/(?<!\\)\$(?!\s*\$)([^$\n]+?)\$/g, (_, expr) => stashMath(expr, false));
+
+    // 3. Restore code blocks before Markdown parsing
+    working = working.replace(/@@CODE_SLOT_(\d+)@@/g, (_, idx) => codeSlots[Number(idx)] || "");
+
+    // 4. Parse Markdown and sanitize HTML
+    const rawHtml = window.marked.parse(working, { breaks: true, gfm: true });
+    let safeHtml = window.DOMPurify.sanitize(rawHtml);
+
+    // 5. Render stashed LaTeX expressions with KaTeX
+    safeHtml = safeHtml.replace(/@@MATH_SLOT_(\d+)@@/g, (_, idx) => {
+        const slot = mathSlots[Number(idx)];
+        if (!slot) return "";
+        if (!hasKatex) return slot.expr;
+        try {
+            return window.katex.renderToString(slot.expr, {
+                displayMode: slot.displayMode,
+                throwOnError: false,
+                strict: false
+            });
+        } catch {
+            return slot.expr;
+        }
+    });
+
+    bubble.innerHTML = safeHtml;
 }
 
 function appendBubble(role, text) {
@@ -421,7 +480,11 @@ function appendBubble(role, text) {
     row.className = "message-row " + role;
     const bubble = document.createElement("div");
     bubble.className = "bubble " + role;
-    bubble.textContent = text;
+    if (role === "assistant") {
+        renderAssistantContent(bubble, text);
+    } else {
+        bubble.textContent = text;
+    }
     row.appendChild(bubble);
     messagesEl?.appendChild(row);
     scrollToBottom();
@@ -490,6 +553,17 @@ async function sendMessage() {
             .filter((m) => m.role === "user" || m.role === "assistant")
             .map((m) => ({ role: m.role, content: m.content }));
 
+        let temperature = 0.3;
+        try {
+            const uiSettings = JSON.parse(localStorage.getItem("studentgpt.uiSettings") || "{}");
+            const parsedTemp = Number(uiSettings.aiTemp);
+            if (!Number.isNaN(parsedTemp) && parsedTemp >= 0 && parsedTemp <= 0.9) {
+                temperature = parsedTemp;
+            }
+        } catch {
+            // use default
+        }
+
         const response = await fetch(`${backendEndpoint}/api/chat`, {
             method: "POST",
             headers: {
@@ -498,7 +572,7 @@ async function sendMessage() {
             },
             body: JSON.stringify({
                 messages: payloadMessages,
-                temperature: 0.3
+                temperature
             }),
             signal: activeAbortController.signal
         });
@@ -541,7 +615,7 @@ async function sendMessage() {
                     if (parsed.error) throw new Error(parsed.error);
                     if (parsed.token) {
                         answer += parsed.token;
-                        bubble.textContent = answer;
+                        renderAssistantContent(bubble, answer);
                         scrollToBottom();
                     }
                 } catch (parseErr) {
@@ -553,7 +627,7 @@ async function sendMessage() {
 
         const finalReply = answer.trim();
         if (finalReply) {
-            bubble.textContent = finalReply;
+            renderAssistantContent(bubble, finalReply);
             convo.messages.push({ role: "assistant", content: finalReply });
             convo.updatedAt = Date.now();
             saveConversations();
