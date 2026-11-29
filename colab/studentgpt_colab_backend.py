@@ -37,8 +37,8 @@ MODEL_NAME = os.getenv("OLLAMA_MODEL", "qwen3:8b")
 # Example: "https://yourusername.github.io,https://fir-eb725.web.app,http://127.0.0.1:5500"
 RAW_ORIGINS = os.getenv(
     "ALLOWED_ORIGINS",
-    "https://fir-eb725.web.app,https://fir-eb725.firebaseapp.com,"
-    "http://localhost:5500,http://127.0.0.1:5500,http://localhost:3000,http://127.0.0.1:3000",
+    "https://y0ungc0d3rvn.github.io,https://studentgpt.io,https://www.studentgpt.io,"
+    "https://fir-eb725.web.app,https://fir-eb725.firebaseapp.com",
 )
 ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in RAW_ORIGINS.split(",") if o.strip()]
 
@@ -63,6 +63,7 @@ app = FastAPI(title="StudentGPT Secure Gateway", docs_url=None, redoc_url=None, 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],

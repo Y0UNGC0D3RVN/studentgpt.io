@@ -50,6 +50,7 @@ let backendOnline = false;
 let isGenerating = false;
 let activeAbortController = null;
 let unsubscribeConfig = null;
+let healthRetryTimer = null;
 
 // ---- Conversation state ----
 let conversations = []; // [{ id, title, messages: [{role, content}], updatedAt }]
@@ -122,10 +123,50 @@ async function checkBackendHealth(endpoint) {
             method: "GET",
             cache: "no-store"
         });
-        if (!res.ok) return null;
+        if (!res.ok) {
+            console.warn(`Health check failed (${res.status}) for ${endpoint}`);
+            return null;
+        }
         return await res.json();
-    } catch {
+    } catch (error) {
+        console.warn(
+            `Health check blocked or unreachable for ${endpoint} from origin ${window.location.origin}. ` +
+            "Check that Colab Cell 3 is running and ALLOWED_ORIGINS includes this origin.",
+            error
+        );
         return null;
+    }
+}
+
+function clearHealthRetry() {
+    if (healthRetryTimer) {
+        clearTimeout(healthRetryTimer);
+        healthRetryTimer = null;
+    }
+}
+
+async function verifyAndConnect(endpoint) {
+    clearHealthRetry();
+    setStatus("loading", "Checking server…");
+    const health = await checkBackendHealth(endpoint);
+    if (endpoint !== backendEndpoint) return;
+
+    if (health && health.status === "ok") {
+        backendOnline = true;
+        if (health.model) {
+            backendModel = health.model;
+            if (modelBadge) modelBadge.textContent = backendModel;
+        }
+        setStatus("ready", "Online");
+        setInputEnabled(true);
+        promptInput?.focus();
+    } else {
+        backendOnline = false;
+        setStatus("error", "Colab server offline · retrying…");
+        setInputEnabled(false);
+        healthRetryTimer = setTimeout(() => {
+            if (backendEndpoint && !backendOnline) verifyAndConnect(backendEndpoint);
+        }, 5000);
     }
 }
 
@@ -136,6 +177,7 @@ function subscribeBackendConfig() {
     unsubscribeConfig = onSnapshot(
         doc(db, "config", "ai"),
         async (snap) => {
+            clearHealthRetry();
             if (!snap.exists()) {
                 backendEndpoint = null;
                 backendOnline = false;
@@ -160,24 +202,10 @@ function subscribeBackendConfig() {
             backendModel = typeof data.model === "string" && data.model.trim() ? data.model.trim() : "qwen3:8b";
             if (modelBadge) modelBadge.textContent = backendModel;
 
-            setStatus("loading", "Checking server…");
-            const health = await checkBackendHealth(endpoint);
-            if (health && health.status === "ok") {
-                backendOnline = true;
-                if (health.model) {
-                    backendModel = health.model;
-                    if (modelBadge) modelBadge.textContent = backendModel;
-                }
-                setStatus("ready", "Online");
-                setInputEnabled(true);
-                promptInput?.focus();
-            } else {
-                backendOnline = false;
-                setStatus("error", "Colab server offline");
-                setInputEnabled(false);
-            }
+            await verifyAndConnect(endpoint);
         },
         (error) => {
+            clearHealthRetry();
             console.warn("Could not read config/ai from Firestore.", error);
             backendOnline = false;
             setStatus("error", "Config unavailable");

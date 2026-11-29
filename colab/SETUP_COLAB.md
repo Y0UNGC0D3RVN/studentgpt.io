@@ -56,10 +56,11 @@ env["FIREBASE_PROJECT_ID"] = "fir-eb725"
 env["OLLAMA_MODEL"] = "qwen3:8b"
 # Replace with your exact website domain(s), comma-separated, NO trailing slash
 env["ALLOWED_ORIGINS"] = (
+    "https://y0ungc0d3rvn.github.io,"
+    "https://studentgpt.io,"
+    "https://www.studentgpt.io,"
     "https://fir-eb725.web.app,"
-    "https://fir-eb725.firebaseapp.com,"
-    "http://localhost:5500,"
-    "http://127.0.0.1:5500"
+    "https://fir-eb725.firebaseapp.com"
 )
 
 gateway = subprocess.Popen(
