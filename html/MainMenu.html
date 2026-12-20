@@ -669,6 +669,19 @@
         display: none;
       }
 
+      /* The page itself never scrolls; only the chat area and sidebar list do. */
+      html, body { overflow: hidden; overscroll-behavior: none; }
+      .app-shell, .sidebar, .main-panel { height: 100vh; height: 100dvh; }
+
+      .chat-scroll,
+      .history-scroll {
+        scrollbar-width: none; /* Firefox */
+        -ms-overflow-style: none;
+        overscroll-behavior: contain;
+      }
+      .chat-scroll::-webkit-scrollbar,
+      .history-scroll::-webkit-scrollbar { display: none; }
+
       .chat-scroll {
         flex: 1;
         overflow-y: auto;
