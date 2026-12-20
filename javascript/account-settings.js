@@ -139,7 +139,7 @@ function applyAccountTypeBadge(el, rawType) {
 function openModal(modalEl) {
     if (!modalEl) return;
     if (modalEl === settingsModal && settingsModelName && modelBadge) {
-        settingsModelName.textContent = modelBadge.textContent || "qwen3:8b";
+        settingsModelName.textContent = modelBadge.textContent || "qwen3-vl:8b";
     }
     modalEl.classList.add("open");
 }

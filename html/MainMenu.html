@@ -816,9 +816,9 @@
 
       .composer-box {
         display: flex;
-        align-items: flex-end;
-        gap: 10px;
-        padding: 10px 12px 10px 18px;
+        flex-direction: column;
+        gap: 8px;
+        padding: 8px 10px 8px 8px;
         border-radius: 28px;
         border: 1px solid var(--border-strong);
         background: var(--composer-bg);
@@ -868,6 +868,139 @@
 
       .send-btn.stop { background: var(--danger); }
       .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+      .composer-row { display: flex; align-items: flex-end; gap: 8px; }
+      .composer-box.dragging { border-color: var(--accent); border-style: dashed; }
+      .composer-box.locked { border-color: rgba(220, 38, 38, 0.45); }
+      .composer-box.locked textarea::placeholder { color: var(--danger); opacity: 0.85; }
+
+      /* Upload button + ChatGPT-style menu */
+      .attach-wrap { position: relative; flex-shrink: 0; }
+      .attach-btn {
+        width: 36px; height: 36px; border-radius: 50%;
+        border: 1px solid var(--border-strong); background: transparent; color: var(--text);
+        display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+        transition: background 0.15s ease;
+      }
+      .attach-btn:hover:not(:disabled), .attach-btn[aria-expanded="true"] { background: var(--surface-2); }
+      .attach-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+      .attach-menu {
+        position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 40;
+        min-width: 232px; padding: 6px; border-radius: 16px;
+        background: var(--composer-bg); border: 1px solid var(--border-strong);
+        box-shadow: 0 14px 40px rgba(0, 0, 0, 0.18); animation: messageIn 0.14s ease;
+      }
+      .attach-menu[hidden] { display: none; }
+      .attach-menu button {
+        width: 100%; display: flex; align-items: center; gap: 11px;
+        padding: 9px 11px; border: none; border-radius: 10px;
+        background: transparent; color: var(--text); font-size: 0.88rem; text-align: left; cursor: pointer;
+      }
+      .attach-menu button:hover { background: var(--surface-hover); }
+      .attach-menu svg { color: var(--muted); flex-shrink: 0; }
+
+      /* Attachment chips (composer tray + sent messages) */
+      .attachment-tray, .message-files { display: flex; flex-wrap: wrap; gap: 8px; }
+      .attachment-tray { padding: 4px 4px 0; }
+      .attachment-tray[hidden] { display: none; }
+      .message-files { justify-content: flex-end; margin-bottom: 6px; }
+      .file-chip {
+        position: relative; display: flex; align-items: center; gap: 8px;
+        max-width: 230px; padding: 6px 28px 6px 6px; border-radius: 12px;
+        background: var(--surface); border: 1px solid var(--border-strong); font-size: 0.8rem;
+      }
+      .message-files .file-chip { padding-right: 10px; }
+      .file-chip.error { border-color: rgba(220, 38, 38, 0.5); }
+      .file-chip img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+      .file-chip-icon {
+        width: 40px; height: 40px; border-radius: 8px; flex-shrink: 0;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: var(--accent); color: #fff;
+      }
+      .file-chip-meta { display: flex; flex-direction: column; min-width: 0; }
+      .file-chip-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .file-chip-status { color: var(--muted); font-size: 0.72rem; }
+      .file-chip-remove {
+        position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 50%;
+        border: none; background: var(--surface-2); color: var(--muted); cursor: pointer; line-height: 1;
+      }
+      .file-chip-remove:hover { color: var(--danger); }
+      .user-stack { display: flex; flex-direction: column; align-items: flex-end; max-width: 82%; }
+      .user-stack .bubble.user { max-width: 100%; }
+      .assistant-stack { width: 100%; }
+
+      .composer-notice { margin-top: 6px; font-size: 0.8rem; color: var(--danger); text-align: center; }
+      .composer-notice[hidden] { display: none; }
+      .limit-badge {
+        align-self: center; flex-shrink: 0; font-size: 0.74rem; font-weight: 600;
+        padding: 4px 9px; border-radius: 999px; color: var(--danger);
+        background: rgba(220, 38, 38, 0.1); border: 1px solid rgba(220, 38, 38, 0.3);
+      }
+      .limit-badge[hidden] { display: none; }
+
+      /* Token HP bar + thinking level */
+      .composer-meta {
+        display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+        gap: 10px 16px; margin-top: 10px; padding: 0 6px;
+      }
+      .usage-meter { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1 1 260px; cursor: default; }
+      .usage-meter[hidden] { display: none; }
+      .usage-track {
+        position: relative; flex: 1 1 140px; max-width: 220px; height: 10px; border-radius: 999px; overflow: hidden;
+        background: var(--surface-2); border: 1px solid var(--border-strong);
+      }
+      .usage-fill {
+        height: 100%; width: 0; border-radius: 999px; background: #9ca3af;
+        transition: width 0.4s ease, background 0.3s ease;
+        background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 60%);
+      }
+      .usage-fill { background-color: #9ca3af; }
+      .usage-fill.warn { background-color: #eab308; }
+      .usage-fill.danger { background-color: #dc2626; }
+      .usage-text { font-size: 0.76rem; font-weight: 600; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+      .usage-reset { font-size: 0.74rem; color: var(--muted); white-space: nowrap; }
+      .usage-reset[hidden] { display: none; }
+      .usage-reset.locked { color: var(--danger); font-weight: 600; }
+      .thinking-group {
+        display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+        border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface);
+      }
+      .thinking-label { font-size: 0.74rem; font-weight: 600; color: var(--muted); padding: 0 6px 0 8px; }
+      .thinking-group button {
+        border: none; background: transparent; color: var(--muted); cursor: pointer;
+        font-size: 0.76rem; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+      }
+      .thinking-group button:hover { color: var(--text); }
+      .thinking-group button.active { background: var(--accent); color: #fff; }
+
+      .thinking-block {
+        margin: 0 0 8px; border: 1px solid var(--border); border-radius: 12px;
+        background: var(--surface); font-size: 0.84rem;
+      }
+      .thinking-block summary { cursor: pointer; padding: 7px 12px; color: var(--muted); font-weight: 600; }
+      .thinking-body {
+        padding: 0 12px 10px; color: var(--muted); white-space: pre-wrap;
+        max-height: 260px; overflow-y: auto; line-height: 1.55;
+      }
+
+      /* Language picker + self-limit dialog */
+      .lang-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+      .lang-btn {
+        display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px;
+        border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+        font-size: 0.82rem; font-weight: 600; cursor: pointer;
+      }
+      .lang-btn img { width: 22px; height: 16px; border-radius: 3px; object-fit: cover; box-shadow: 0 0 0 1px var(--border); }
+      .lang-btn.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25); }
+      .self-limit-panel { width: min(420px, 100%); text-align: center; }
+      .self-limit-panel h2 { margin: 6px 0 8px; font-size: 1.08rem; font-weight: 700; }
+      .self-limit-icon {
+        width: 44px; height: 44px; margin: 0 auto; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(234, 179, 8, 0.16); color: #ca8a04; font-weight: 800; font-size: 1.3rem;
+      }
+      .self-limit-actions { justify-content: center; margin-top: 16px; }
+      #selfLimitModal { z-index: 80; }
 
       .quick-chips {
         display: flex;
@@ -1175,17 +1308,17 @@
             <path d="M12 20h9"></path>
             <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
           </svg>
-          <span>New chat</span>
+          <span data-i18n="newChat">New chat</span>
         </button>
 
         <div class="history-scroll">
           <div class="section-label">
-            <span>Pinned</span>
+            <span data-i18n="pinned">Pinned</span>
           </div>
           <ul class="history-list" id="pinnedList"></ul>
 
           <div class="section-label">
-            <span>Recents</span>
+            <span data-i18n="recents">Recents</span>
             <span id="syncStatus" class="sync-status"></span>
           </div>
           <ul class="history-list" id="historyList"></ul>
@@ -1218,15 +1351,15 @@
                 <line x1="9" y1="3" x2="9" y2="21"></line>
               </svg>
             </button>
-            <span class="model-badge" id="modelBadge">qwen3:8b</span>
+            <span class="model-badge" id="modelBadge">qwen3-vl:8b</span>
             <span class="status-pill" id="statusPill">
               <span class="status-dot" id="statusDot"></span>
-              <span id="statusText">Connecting…</span>
+              <span id="statusText" data-i18n="statusConnecting">Connecting…</span>
             </span>
           </div>
 
           <div class="topbar-right">
-            <button class="logout-btn" type="button" id="logoutButton">Log out</button>
+            <button class="logout-btn" type="button" id="logoutButton" data-i18n="logout">Log out</button>
           </div>
         </header>
 
@@ -1234,7 +1367,7 @@
           <div class="chat-scroll">
             <div class="chat-inner">
               <section class="empty-state" id="emptyState">
-                <h1>Ready when you are.</h1>
+                <h1 data-i18n="ready">Ready when you are.</h1>
               </section>
 
               <div class="messages" id="messages"></div>
@@ -1243,14 +1376,61 @@
 
           <footer class="composer">
             <div class="composer-inner">
-              <div class="composer-box">
-                <textarea
-                  id="promptInput"
-                  rows="1"
-                  aria-label="Chat prompt"
-                  placeholder="Ask StudentGPT"
-                ></textarea>
-                <button class="send-btn" type="button" id="sendButton">Send</button>
+              <div class="composer-box" id="composerBox">
+                <div class="attachment-tray" id="attachmentTray" hidden></div>
+                <div class="composer-row">
+                  <div class="attach-wrap">
+                    <button class="attach-btn" type="button" id="attachButton" aria-haspopup="menu" aria-expanded="false" data-i18n-title="attach" title="Attach files" aria-label="Attach files">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                      </svg>
+                    </button>
+                    <div class="attach-menu" id="attachMenu" role="menu" hidden>
+                      <button type="button" role="menuitem" data-upload="images">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+                        <span data-i18n="attachImages">Photos &amp; images</span>
+                      </button>
+                      <button type="button" role="menuitem" data-upload="docs">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                        <span data-i18n="attachDocs">PDF &amp; Word documents</span>
+                      </button>
+                      <button type="button" role="menuitem" data-upload="code">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                        <span data-i18n="attachCode">Text &amp; code files</span>
+                      </button>
+                      <button type="button" role="menuitem" data-upload="sheets">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                        <span data-i18n="attachSheets">Spreadsheets (CSV)</span>
+                      </button>
+                    </div>
+                    <input type="file" id="fileInput" multiple hidden />
+                  </div>
+                  <textarea
+                    id="promptInput"
+                    rows="1"
+                    aria-label="Chat prompt"
+                    placeholder="Ask StudentGPT"
+                    data-i18n-placeholder="askPlaceholder"
+                  ></textarea>
+                  <span class="limit-badge" id="limitBadge" hidden></span>
+                  <button class="send-btn" type="button" id="sendButton">Send</button>
+                </div>
+              </div>
+              <div class="composer-notice" id="composerNotice" hidden></div>
+
+              <div class="composer-meta">
+                <div class="usage-meter" id="usageMeter" hidden>
+                  <div class="usage-track"><div class="usage-fill" id="usageFill"></div></div>
+                  <span class="usage-text" id="usageText"></span>
+                  <span class="usage-reset" id="usageReset" hidden></span>
+                </div>
+                <div class="thinking-group" role="group" aria-label="Thinking level" title="Higher thinking gives better answers but uses more tokens." data-i18n-title="thinkHint">
+                  <span class="thinking-label" data-i18n="thinking">Thinking</span>
+                  <button type="button" data-thinking="low" data-i18n="thinkLow">Low</button>
+                  <button type="button" data-thinking="medium" data-i18n="thinkMedium">Medium</button>
+                  <button type="button" data-thinking="high" data-i18n="thinkHigh">High</button>
+                </div>
               </div>
 
               <div class="quick-chips">
@@ -1269,13 +1449,13 @@
     <div class="modal-overlay" id="accountModal" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
       <div class="modal-panel">
         <div class="modal-head">
-          <h2 id="accountModalTitle">Account</h2>
+          <h2 id="accountModalTitle" data-i18n="account">Account</h2>
           <button class="modal-close" type="button" data-close-modal="accountModal" aria-label="Close">×</button>
         </div>
 
         <div class="modal-tabs" role="tablist">
-          <button class="modal-tab active" type="button" data-tab="profileTab">Profile</button>
-          <button class="modal-tab" type="button" data-tab="securityTab">Security &amp; 2FA</button>
+          <button class="modal-tab active" type="button" data-tab="profileTab" data-i18n="profile">Profile</button>
+          <button class="modal-tab" type="button" data-tab="securityTab" data-i18n="security">Security &amp; 2FA</button>
         </div>
 
         <div class="tab-pane active" id="profileTab">
@@ -1400,18 +1580,18 @@
     <div class="modal-overlay" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
       <div class="modal-panel">
         <div class="modal-head">
-          <h2 id="settingsModalTitle">Settings</h2>
+          <h2 id="settingsModalTitle" data-i18n="settings">Settings</h2>
           <button class="modal-close" type="button" data-close-modal="settingsModal" aria-label="Close">×</button>
         </div>
 
         <div class="version-card">
           <div>
             <strong>Version</strong>
-            <span>StudentGPT v2.2.0</span>
+            <span>StudentGPT v2.3.0</span>
           </div>
           <div>
             <strong>Active Model</strong>
-            <span id="settingsModelName">qwen3:8b</span>
+            <span id="settingsModelName">qwen3-vl:8b</span>
           </div>
           <div>
             <strong>Backend</strong>
@@ -1424,7 +1604,7 @@
         </div>
 
         <div class="field-group">
-          <label>Website Tone / Theme</label>
+          <label data-i18n="theme">Website Tone / Theme</label>
           <div class="swatch-grid" id="themeSwatches">
             <button class="swatch-btn active" type="button" data-theme-choice="light">Light</button>
             <button class="swatch-btn" type="button" data-theme-choice="slate">Slate</button>
@@ -1435,7 +1615,7 @@
         </div>
 
         <div class="field-group">
-          <label>Accent Color</label>
+          <label data-i18n="accent">Accent Color</label>
           <div class="accent-dots" id="accentDots">
             <button class="accent-dot active" type="button" data-accent="#2563eb" data-accent-hover="#1d4ed8" style="background:#2563eb;" title="Blue"></button>
             <button class="accent-dot" type="button" data-accent="#10b981" data-accent-hover="#059669" style="background:#10b981;" title="Emerald"></button>
@@ -1446,7 +1626,7 @@
         </div>
 
         <div class="field-group">
-          <label for="densitySelect">Chat Spacing Style</label>
+          <label for="densitySelect" data-i18n="density">Chat Spacing Style</label>
           <select class="field-select" id="densitySelect">
             <option value="compact">Compact</option>
             <option value="balanced" selected>Balanced</option>
@@ -1455,7 +1635,7 @@
         </div>
 
         <div class="field-group">
-          <label for="fontSizeSelect">Text Size</label>
+          <label for="fontSizeSelect" data-i18n="textSize">Text Size</label>
           <select class="field-select" id="fontSizeSelect">
             <option value="0.88rem">Small</option>
             <option value="0.95rem" selected>Medium</option>
@@ -1464,7 +1644,7 @@
         </div>
 
         <div class="field-group">
-          <label for="aiToneSelect">AI Answer Tone (Temperature)</label>
+          <label for="aiToneSelect" data-i18n="aiTone">AI Answer Tone (Temperature)</label>
           <select class="field-select" id="aiToneSelect">
             <option value="0.2">Precise &amp; Direct (0.2)</option>
             <option value="0.4" selected>Balanced (0.4)</option>
@@ -1472,8 +1652,37 @@
           </select>
         </div>
 
+        <div class="field-group">
+          <label data-i18n="language">Language</label>
+          <div class="lang-grid" id="languageGrid"></div>
+        </div>
+
+        <div class="field-group">
+          <label for="selfLimitInput" data-i18n="selfLimitLabel">Personal token limit</label>
+          <div class="btn-row">
+            <input class="field-input" id="selfLimitInput" type="number" min="1000" step="1000" placeholder="e.g. 10000" style="flex:1; min-width:140px;" />
+            <button class="btn-sm primary" type="button" id="saveSelfLimitBtn" data-i18n="save">Save</button>
+            <button class="btn-sm" type="button" id="clearSelfLimitBtn" data-i18n="clear">Clear</button>
+          </div>
+          <p class="hint-text" data-i18n="selfLimitHint">Get a warning when you pass this many tokens in the current window. Leave empty for no limit.</p>
+          <div class="feedback-msg" id="selfLimitFeedback"></div>
+        </div>
+
         <div class="btn-row">
-          <button class="btn-sm" type="button" id="resetSettingsBtn">Reset to defaults</button>
+          <button class="btn-sm" type="button" id="resetSettingsBtn" data-i18n="resetDefaults">Reset to defaults</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Personal token limit reached -->
+    <div class="modal-overlay" id="selfLimitModal" role="alertdialog" aria-modal="true" aria-labelledby="selfLimitTitle">
+      <div class="modal-panel self-limit-panel">
+        <div class="self-limit-icon" aria-hidden="true">!</div>
+        <h2 id="selfLimitTitle" data-i18n="selfLimitTitle">Your personal token limit has been reached</h2>
+        <p class="hint-text" id="selfLimitText"></p>
+        <div class="btn-row self-limit-actions">
+          <button class="btn-sm primary" type="button" id="selfLimitContinue" data-i18n="continue">Continue</button>
+          <button class="btn-sm danger" type="button" id="selfLimitCancel" data-i18n="cancelOperation">Cancel operation</button>
         </div>
       </div>
     </div>

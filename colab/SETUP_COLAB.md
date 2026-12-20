@@ -2,6 +2,21 @@
 
 This guide runs **`qwen3:8b` (4-bit `Q4_K_M`, ~5.5 GB VRAM)** on a free Google Colab **T4 GPU** behind a **secure FastAPI gateway**, exposes it via **Cloudflare Tunnel**, and stores the live URL in **Firebase Firestore (`config/ai`)** so your website connects automatically without manual URL entry.
 
+> **Update (v2.3): the model is now `qwen3-vl:8b-instruct` (Qwen3-VL-8B, vision).** Use the ready-made notebook
+> [`StudentGPT_Colab.ipynb`](StudentGPT_Colab.ipynb). It supersedes the `qwen3:8b` cells below and adds:
+> - **Image + document reading.** The website sends resized images and the extracted text of PDF/Word/code/CSV files. Files are stored in Firestore `users/{uid}/files`.
+> - **Thinking levels Low / Medium / High.** These use 1k / 3k / 6k output tokens. To use native thinking, set `THINK_MODEL = "qwen3-vl:8b-thinking"`. This needs a second ~6 GB model, so the T4 will swap between models.
+> - **Token quotas per account** in Firestore `usage/{uid}`. The gateway reads `users/{uid}.accountType` and needs the service-account key, which is set in Cell 5:
+>
+>   | accountType | Tokens per window | Resets every |
+>   |---|---|---|
+>   | Free | 20,000 | 6 h |
+>   | Student | 50,000 | 4 h |
+>   | Pro / Paid | 120,000 | 2 h |
+>   | Tester / Admin | 300,000 | 1 h (minimum) |
+>
+>   To change the numbers, edit `TIERS` in `studentgpt_colab_backend.py`. After changing `firestore.rules`, re-publish it.
+
 ---
 
 ## Step 1: Set Firestore Security Rules (One-Time Setup)

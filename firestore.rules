@@ -38,6 +38,27 @@ service cloud.firestore {
                          && request.auth.uid == uid;
     }
 
+    // Uploaded files (images as resized data URLs, documents as extracted text).
+    // Owner-only; each doc must stay under Firestore's 1 MiB document limit.
+    match /users/{uid}/files/{fileId} {
+      allow read, delete: if request.auth != null
+                          && request.auth.token.email_verified == true
+                          && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+                            && request.auth.token.email_verified == true
+                            && request.auth.uid == uid
+                            && request.resource.data.name is string
+                            && request.resource.data.kind in ['image', 'document']
+                            && request.resource.data.get('data', '').size() < 900000
+                            && request.resource.data.get('text', '').size() < 200000;
+    }
+
+    // Token usage per account: written ONLY by the AI gateway (Admin SDK); owner may read it.
+    match /usage/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
     // Deny everything else by default.
     match /{document=**} {
       allow read, write: if false;
