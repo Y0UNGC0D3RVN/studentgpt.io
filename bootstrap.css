@@ -2153,7 +2153,7 @@ progress {
   cursor: pointer;
 }
 .form-control:focus {
-  color: var(--bs-body-color);
+  color: #ffffff;
   background-color: var(--bs-body-bg);
   border-color: #969fa8;
   outline: 0;
