@@ -107,6 +107,7 @@ const fileCache = new Map(); // id -> { kind, name, data?, text? }
 let conversations = []; // [{ id, title, messages: [{role, content, attachments?, thinking?}], pinned, updatedAt }]
 let activeId = null;
 let confirmingDeleteId = null;
+let cloudLoading = false; // first Firestore download in progress
 
 // ============ HELPERS ============
 
@@ -631,6 +632,12 @@ function deleteFromCloud(id) {
 
 async function loadFromCloud() {
     if (!db || !currentUid) return;
+    cloudLoading = true;
+    const hadSkeleton = showSkeleton();
+    if (hadSkeleton) {
+        renderHistory();
+        renderMessages();
+    }
     try {
         const snapshot = await getDocs(query(collection(db, "users", currentUid, "conversations"), orderBy("updatedAt", "desc")));
         const cloud = [];
@@ -646,11 +653,12 @@ async function loadFromCloud() {
         });
 
         if (cloud.length) {
+            cloudLoading = false;
             conversations = cloud;
             if (!activeConversation()) activeId = conversations[0].id;
             saveConversations();
             renderHistory();
-            renderMessages();
+            renderMessages({ animate: hadSkeleton }); // don't replay over the cached copy
             setSync("synced", "Synced");
         } else {
             const localChats = conversations.filter((c) => c.messages.length);
@@ -660,7 +668,21 @@ async function loadFromCloud() {
     } catch (error) {
         console.warn("Firestore load failed; using local cache.", error);
         setSync("failed", "Offline");
+    } finally {
+        // Still set when there was nothing to download or the download failed.
+        if (cloudLoading) {
+            cloudLoading = false;
+            if (hadSkeleton) {
+                renderHistory();
+                renderMessages();
+            }
+        }
     }
+}
+
+// Placeholders are only useful when there is no cached chat to show meanwhile.
+function showSkeleton() {
+    return cloudLoading && !conversations.some((c) => c.messages.length);
 }
 
 async function loadUserPreferences() {
@@ -695,6 +717,7 @@ function titleFrom(text) {
 
 function createConversation() {
     confirmingDeleteId = null;
+    cloudLoading = false;
     const convo = { id: newId(), title: "New chat", messages: [], pinned: false, updatedAt: Date.now() };
     conversations.unshift(convo);
     activeId = convo.id;
@@ -809,6 +832,13 @@ function renderHistory() {
     if (!historyList) return;
     historyList.innerHTML = "";
     if (pinnedList) pinnedList.innerHTML = "";
+
+    if (showSkeleton()) {
+        historyList.innerHTML = [78, 60, 88, 52, 70]
+            .map((w) => `<li class="history-skeleton" aria-hidden="true"><span class="skeleton" style="width:${w}%"></span></li>`)
+            .join("");
+        return;
+    }
 
     const pinned = conversations.filter((c) => c.pinned);
     const recent = conversations.filter((c) => !c.pinned);
@@ -936,9 +966,19 @@ function appendAssistantMessage(text, thinking) {
     return { stack, bubble };
 }
 
-function renderMessages() {
+function renderMessages({ animate = true } = {}) {
     if (!messagesEl) return;
     messagesEl.innerHTML = "";
+    const loading = showSkeleton();
+    messagesEl.setAttribute("aria-busy", String(loading));
+    if (loading) {
+        mainPanel?.classList.add("has-messages");
+        if (emptyStateEl) emptyStateEl.hidden = true;
+        const lines = (widths) => widths.map((w) => `<span class="skeleton" style="width:${w}%"></span>`).join("");
+        const pair = (user, reply) => `<span class="skeleton user" style="width:${user}%"></span>${lines(reply)}`;
+        messagesEl.innerHTML = `<div class="message-skeleton" aria-hidden="true">${pair(42, [92, 84, 58])}${pair(30, [88, 95, 46])}</div>`;
+        return;
+    }
     const convo = activeConversation();
     const hasMessages = Boolean(convo && convo.messages.length);
 
@@ -949,6 +989,13 @@ function renderMessages() {
     convo.messages.forEach((m) => {
         if (m.role === "user") appendUserMessage(m.content, m.attachments);
         else appendAssistantMessage(m.content, m.thinking);
+    });
+    // Cascade the newest messages (the ones on screen); older ones appear instantly.
+    const rows = Array.from(messagesEl.children);
+    const firstAnimated = animate ? Math.max(0, rows.length - 8) : rows.length;
+    rows.forEach((row, i) => {
+        if (i < firstAnimated) row.style.animation = "none";
+        else row.style.animationDelay = `${(i - firstAnimated) * 45}ms`;
     });
     scrollToBottom();
 }
@@ -1016,6 +1063,10 @@ async function sendMessage() {
     if (!convo) {
         createConversation();
         convo = activeConversation();
+    }
+    if (cloudLoading) {
+        cloudLoading = false;
+        renderMessages(); // clear the loading placeholder
     }
 
     if (emptyStateEl) emptyStateEl.hidden = true;

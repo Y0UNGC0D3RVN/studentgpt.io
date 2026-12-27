@@ -23,6 +23,7 @@ import {
     setDoc
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
+import { t } from "./i18n.js";
 
 const SETTINGS_KEY = "studentgpt.uiSettings";
 const DEFAULT_SETTINGS = {
@@ -40,6 +41,13 @@ const settingsBtn = document.querySelector("#settingsBtn");
 const sidebarAvatar = document.querySelector("#sidebarAvatar");
 const sidebarUserName = document.querySelector("#sidebarUserName");
 const sidebarAccountType = document.querySelector("#sidebarAccountType");
+
+// ---- DOM: Billing ----
+const upgradeBtn = document.querySelector("#upgradeBtn");
+const upgradeLabel = document.querySelector("#upgradeLabel");
+const billingModal = document.querySelector("#billingModal");
+const getProBtn = document.querySelector("#getProBtn");
+const billingNotice = document.querySelector("#billingNotice");
 
 // ---- DOM: Account Modal ----
 const accountModal = document.querySelector("#accountModal");
@@ -134,6 +142,22 @@ function applyAccountTypeBadge(el, rawType) {
     const label = (typeof rawType === "string" && rawType.trim()) ? rawType.trim() : "Free";
     el.textContent = label;
     el.className = "account-badge " + label.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+// Marks the user's plan in the billing dialog. Student matches neither card.
+function applyPlan(rawType) {
+    const type = String(rawType || "free").trim().toLowerCase();
+    const plan = { basic: "free", paid: "pro" }[type] || type;
+    document.querySelectorAll("[data-plan]").forEach((card) => {
+        card.classList.toggle("current", card.getAttribute("data-plan") === plan);
+    });
+    const canUpgrade = !["pro", "tester", "admin"].includes(plan);
+    if (getProBtn) getProBtn.hidden = !canUpgrade;
+    if (upgradeLabel) {
+        const key = canUpgrade ? "upgrade" : "billing";
+        upgradeLabel.setAttribute("data-i18n", key);
+        upgradeLabel.textContent = t(key);
+    }
 }
 
 function openModal(modalEl) {
@@ -249,6 +273,14 @@ resetSettingsBtn?.addEventListener("click", () => {
 
 userProfileBtn?.addEventListener("click", () => openModal(accountModal));
 settingsBtn?.addEventListener("click", () => openModal(settingsModal));
+upgradeBtn?.addEventListener("click", () => {
+    if (billingNotice) billingNotice.hidden = true;
+    openModal(billingModal);
+});
+// No payment provider is connected yet, so say so instead of pretending to charge.
+getProBtn?.addEventListener("click", () => {
+    if (billingNotice) billingNotice.hidden = false;
+});
 
 document.querySelectorAll("[data-close-modal]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -257,7 +289,7 @@ document.querySelectorAll("[data-close-modal]").forEach((btn) => {
     });
 });
 
-[accountModal, settingsModal].forEach((overlay) => {
+[accountModal, settingsModal, billingModal].forEach((overlay) => {
     overlay?.addEventListener("click", (event) => {
         if (event.target === overlay) closeModal(overlay);
     });
@@ -267,6 +299,7 @@ document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
         closeModal(accountModal);
         closeModal(settingsModal);
+        closeModal(billingModal);
     }
 });
 
@@ -305,6 +338,7 @@ function syncProfileUI(user, profileData = {}) {
     renderAvatar(modalAvatarPreview, photoUrl, displayName, user.email);
     applyAccountTypeBadge(sidebarAccountType, accountType);
     applyAccountTypeBadge(modalAccountType, accountType);
+    applyPlan(accountType);
 
     if (acctDisplayName) acctDisplayName.value = displayName;
     if (acctUsername) acctUsername.value = username ? `@${username.replace(/^@/, "")}` : "";

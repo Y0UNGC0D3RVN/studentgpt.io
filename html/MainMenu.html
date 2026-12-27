@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>StudentGPT</title>
+    <script>
+      // Apply the saved theme before first paint so the loading screen matches it.
+      try {
+        const saved = JSON.parse(localStorage.getItem("studentgpt.uiSettings") || "{}");
+        if (saved.theme) document.documentElement.setAttribute("data-theme", saved.theme);
+        if (saved.accent) document.documentElement.style.setProperty("--accent", saved.accent);
+      } catch {
+        // keep defaults
+      }
+    </script>
     <link rel="stylesheet" href="../bootstrap.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
@@ -153,6 +163,72 @@
       @keyframes statusPulse {
         0%, 100% { opacity: 1; }
         50% { opacity: 0.35; }
+      }
+
+      /* Loading screen: shown while <body> is hidden waiting for sign-in to be confirmed */
+      @keyframes splashSpin { to { transform: rotate(360deg); } }
+      @keyframes splashPulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(0.9); }
+      }
+      html:has(> body.d-none)::before,
+      html:has(> body.d-none)::after {
+        position: fixed;
+        inset: 0;
+        margin: auto;
+      }
+      html:has(> body.d-none)::before {
+        content: "S";
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        background: var(--accent);
+        color: #fff;
+        font-size: 1.5rem;
+        font-weight: 800;
+        line-height: 48px;
+        text-align: center;
+        animation: splashPulse 1.4s ease-in-out infinite;
+      }
+      html:has(> body.d-none)::after {
+        content: "";
+        width: 92px;
+        height: 92px;
+        border-radius: 50%;
+        border: 3px solid var(--border-strong);
+        border-top-color: var(--accent);
+        animation: splashSpin 0.9s linear infinite;
+      }
+
+      /* Interface entrance, plays once when <body> is revealed */
+      @keyframes fadeIn { from { opacity: 0; } }
+      .app-shell { animation: fadeIn 0.3s ease; }
+      .sidebar-top, .new-chat, .history-scroll, .upgrade-btn, .sidebar-footer,
+      .topbar, .empty-state, .composer {
+        animation: messageIn 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+      }
+      .new-chat { animation-delay: 0.05s; }
+      .history-scroll, .empty-state { animation-delay: 0.1s; }
+      .upgrade-btn, .sidebar-footer, .composer { animation-delay: 0.16s; }
+
+      /* Placeholders while conversations download */
+      @keyframes shimmer { to { background-position: -200% 0; } }
+      .skeleton {
+        display: block;
+        height: 12px;
+        border-radius: 6px;
+        background: linear-gradient(90deg, var(--surface-2) 25%, var(--border-strong) 50%, var(--surface-2) 75%) 0 0 / 200% 100%;
+        animation: shimmer 1.4s linear infinite;
+      }
+      .history-list li.history-skeleton { padding: 12px 9px; cursor: default; }
+      .history-list li.history-skeleton:hover { background: transparent; }
+      .message-skeleton { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px; }
+      .message-skeleton .skeleton.user { align-self: flex-end; height: 42px; border-radius: 18px; }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after,
+        html:has(> body.d-none)::before,
+        html:has(> body.d-none)::after { animation: none !important; }
       }
 
       .app-shell {
@@ -718,7 +794,7 @@
 
       .message-row {
         display: flex;
-        animation: messageIn 0.2s ease;
+        animation: messageIn 0.28s ease backwards;
       }
 
       .message-row.user { justify-content: flex-end; }
@@ -1054,6 +1130,52 @@
       }
       .sidebar-backdrop.show { display: block; }
 
+      /* Upgrade button + billing plans */
+      .upgrade-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        margin-top: 8px;
+        padding: 9px 10px;
+        flex-shrink: 0;
+        border: none;
+        border-radius: 10px;
+        background: var(--accent);
+        color: #fff;
+        font-size: 0.86rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.15s ease;
+      }
+      .upgrade-btn:hover { background: var(--accent-hover); }
+      .modal-panel.billing-panel { width: min(760px, 100%); }
+      .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+      .plan-card {
+        display: flex;
+        flex-direction: column;
+        padding: 18px;
+        border: 1px solid var(--border-strong);
+        border-radius: 14px;
+        background: var(--surface);
+      }
+      .plan-card.featured { border: 2px solid var(--accent); padding: 17px; }
+      .plan-card h3 { margin: 0; font-size: 1rem; font-weight: 700; }
+      .plan-price { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 14px; }
+      .plan-price strong { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.02em; }
+      .plan-price s { font-size: 1.05rem; color: var(--muted); }
+      .plan-list { list-style: none; margin: 0 0 14px; padding: 0; font-size: 0.86rem; line-height: 1.45; }
+      .plan-list li { position: relative; padding: 4px 0 4px 24px; }
+      .plan-list li::before { position: absolute; left: 2px; font-weight: 700; }
+      .plan-list .pro::before { content: "✓"; color: var(--success); }
+      .plan-list .con::before { content: "✕"; color: var(--danger); }
+      .plan-action { margin-top: auto; }
+      .plan-action .btn-sm { width: 100%; }
+      .plan-current { display: none; padding: 8px 0; text-align: center; font-size: 0.84rem; font-weight: 600; color: var(--muted); }
+      .plan-card.current .plan-current { display: block; }
+      .plan-card.current .btn-sm { display: none; }
+
       /* Modals */
       .modal-overlay {
         position: fixed;
@@ -1336,6 +1458,11 @@
           </div>
           <ul class="history-list" id="historyList"></ul>
         </div>
+
+        <button class="upgrade-btn" type="button" id="upgradeBtn" aria-haspopup="dialog">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+          <span id="upgradeLabel" data-i18n="upgrade">Upgrade</span>
+        </button>
 
         <div class="sidebar-footer">
           <button class="user-card-btn" type="button" id="userProfileBtn" title="Manage account & security">
@@ -1683,6 +1810,48 @@
 
         <div class="btn-row">
           <button class="btn-sm" type="button" id="resetSettingsBtn" data-i18n="resetDefaults">Reset to defaults</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Billing: numbers mirror TIERS in colab/studentgpt_colab_backend.py -->
+    <div class="modal-overlay" id="billingModal" role="dialog" aria-modal="true" aria-labelledby="billingTitle">
+      <div class="modal-panel billing-panel">
+        <div class="modal-head">
+          <h2 id="billingTitle" data-i18n="billing">Billing</h2>
+          <button class="modal-close" type="button" data-close-modal="billingModal" aria-label="Close">×</button>
+        </div>
+        <div class="plan-grid">
+          <section class="plan-card" data-plan="free">
+            <h3 data-i18n="planFree">Free</h3>
+            <div class="plan-price"><strong>$0</strong></div>
+            <ul class="plan-list">
+              <li class="pro" data-i18n="freeTokens">20,000 tokens every 6 hours</li>
+              <li class="pro" data-i18n="planFiles">Read images, PDF, Word, code and CSV files</li>
+              <li class="pro" data-i18n="planThinking">Low, Medium and High thinking</li>
+              <li class="pro" data-i18n="planSync">Chats saved to your account</li>
+              <li class="con" data-i18n="freeCon1">6× fewer tokens than Pro</li>
+              <li class="con" data-i18n="freeCon2">Up to a 6-hour wait when you run out</li>
+              <li class="con" data-i18n="freeCon3">Medium and High thinking use up your tokens faster</li>
+            </ul>
+            <div class="plan-action"><div class="plan-current" data-i18n="currentPlan">Your current plan</div></div>
+          </section>
+          <section class="plan-card featured" data-plan="pro">
+            <h3 data-i18n="planPro">Pro</h3>
+            <div class="plan-price"><s>$10</s><strong>$9.99</strong></div>
+            <ul class="plan-list">
+              <li class="pro" data-i18n="proTokens">120,000 tokens every 2 hours</li>
+              <li class="pro" data-i18n="proMore">6× more tokens than Free</li>
+              <li class="pro" data-i18n="proReset">Limit resets 3× sooner than Free</li>
+              <li class="pro" data-i18n="proThinking">More room for High thinking and long documents</li>
+              <li class="pro" data-i18n="proAll">Everything in Free</li>
+            </ul>
+            <div class="plan-action">
+              <div class="plan-current" data-i18n="currentPlan">Your current plan</div>
+              <button class="btn-sm primary" type="button" id="getProBtn" data-i18n="getPro">Get Pro</button>
+              <div role="status"><p class="hint-text" id="billingNotice" data-i18n="paymentSoon" hidden>Online payment isn't available yet. You have not been charged.</p></div>
+            </div>
+          </section>
         </div>
       </div>
     </div>
