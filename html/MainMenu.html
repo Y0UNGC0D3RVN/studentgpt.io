@@ -1175,6 +1175,7 @@
       .plan-price { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 14px; }
       .plan-price strong { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.02em; }
       .plan-price s { font-size: 1.05rem; color: var(--muted); }
+      .plan-price span { font-size: 0.86rem; color: var(--muted); }
       .plan-list { list-style: none; margin: 0 0 14px; padding: 0; font-size: 0.86rem; line-height: 1.45; }
       .plan-list li { position: relative; padding: 4px 0 4px 24px; }
       .plan-list li::before { position: absolute; left: 2px; font-weight: 700; }
@@ -1848,7 +1849,7 @@
           </section>
           <section class="plan-card featured" data-plan="pro">
             <h3 data-i18n="planPro">Pro</h3>
-            <div class="plan-price"><s>$10</s><strong>$9.99</strong></div>
+            <div class="plan-price"><s>$10</s><strong>$9.99</strong><span data-i18n="perMonth">/ month</span></div>
             <ul class="plan-list">
               <li class="pro" data-i18n="proTokens">120,000 tokens every 2 hours</li>
               <li class="pro" data-i18n="proMore">6× more tokens than Free</li>
