@@ -726,6 +726,7 @@ function createConversation() {
     activeId = convo.id;
     saveConversations();
     renderHistory();
+    historyList?.querySelector("li.active")?.classList.add("just-added");
     renderMessages();
     closeMobileSidebar();
     promptInput?.focus();
@@ -969,8 +970,38 @@ function appendAssistantMessage(text, thinking) {
     return { stack, bubble };
 }
 
+let introShownFor = null; // id of the empty conversation whose entrance has already played
+
+/** Plays the empty-chat entrance. `previousTop` is where the message box was, so it glides from there. */
+function playNewChatIntro(previousTop) {
+    if (!mainPanel) return;
+    const heading = emptyStateEl?.querySelector("h1");
+    if (heading) {
+        const text = t("ready");
+        // Languages written without spaces animate character by character.
+        const parts = text.includes(" ") ? text.split(/(?<= )/) : Array.from(text);
+        heading.setAttribute("aria-label", text);
+        heading.style.setProperty("--step", `${Math.min(90, 450 / parts.length)}ms`);
+        heading.replaceChildren(...parts.map((part, i) => {
+            const word = document.createElement("span");
+            word.className = "ready-word";
+            word.textContent = part;
+            word.style.setProperty("--i", String(i));
+            return word;
+        }));
+    }
+    mainPanel.classList.remove("intro");
+    const restingTop = composerBox?.getBoundingClientRect().top ?? 0; // also restarts the animations
+    const distance = previousTop === null ? 0 : previousTop - restingTop;
+    composerBox?.style.setProperty("--box-from", `${distance > 46 ? distance : 46}px`);
+    mainPanel.classList.add("intro");
+}
+
 function renderMessages({ animate = true } = {}) {
     if (!messagesEl) return;
+    const previousTop = mainPanel?.classList.contains("has-messages") && composerBox
+        ? composerBox.getBoundingClientRect().top
+        : null;
     messagesEl.innerHTML = "";
     const loading = showSkeleton();
     messagesEl.setAttribute("aria-busy", String(loading));
@@ -987,7 +1018,14 @@ function renderMessages({ animate = true } = {}) {
 
     mainPanel?.classList.toggle("has-messages", hasMessages);
     if (emptyStateEl) emptyStateEl.hidden = hasMessages;
-    if (!hasMessages) return;
+    if (!hasMessages) {
+        if (introShownFor !== activeId) {
+            introShownFor = activeId;
+            playNewChatIntro(previousTop);
+        }
+        return;
+    }
+    introShownFor = null;
 
     convo.messages.forEach((m) => {
         if (m.role === "user") appendUserMessage(m.content, m.attachments);
@@ -1327,6 +1365,7 @@ function initComposerExtras() {
     window.addEventListener("studentgpt:language", () => {
         setStatus(lastStatus.state, lastStatus.key);
         renderHistory();
+        introShownFor = null; // replay the entrance in the new language
         renderMessages();
         renderTray();
         updateUsageUI();

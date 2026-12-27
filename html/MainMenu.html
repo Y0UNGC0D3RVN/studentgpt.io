@@ -219,6 +219,44 @@
       .history-scroll, .empty-state { animation-delay: 0.1s; }
       .upgrade-btn, .sidebar-footer, .composer { animation-delay: 0.16s; }
 
+      /* New conversation entrance: headline words tumble in, the box glides to the centre,
+         controls slide in from the sides and the prompt chips pop up. playNewChatIntro() in chat.js starts it. */
+      @keyframes wordIn {
+        from { opacity: 0; filter: blur(8px); transform: translate(var(--from-x), var(--from-y)) rotate(var(--tilt)); }
+      }
+      @keyframes boxIn {
+        from { opacity: 0; transform: translateY(var(--box-from, 46px)) scale(0.94); }
+      }
+      @keyframes boxGlow {
+        from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent), var(--composer-shadow); }
+        to { box-shadow: 0 0 0 16px transparent, var(--composer-shadow); }
+      }
+      @keyframes slideFromLeft { from { opacity: 0; transform: translateX(-32px); } }
+      @keyframes slideFromRight { from { opacity: 0; transform: translateX(32px); } }
+      @keyframes chipIn { from { opacity: 0; transform: translateY(26px) scale(0.8); } }
+
+      .ready-word { display: inline-block; white-space: pre; --from-x: -34px; --from-y: 14px; --tilt: -8deg; }
+      .ready-word:nth-child(even) { --from-x: 34px; --from-y: -18px; --tilt: 8deg; }
+      .main-panel.intro:not(.has-messages) .ready-word {
+        animation: wordIn 0.6s cubic-bezier(0.2, 1.3, 0.4, 1) calc(0.08s + var(--i) * var(--step)) backwards;
+      }
+      .main-panel.intro:not(.has-messages) .composer-box {
+        animation: boxIn 0.65s cubic-bezier(0.2, 1.15, 0.35, 1) 0.1s backwards, boxGlow 0.8s ease-out 0.6s;
+      }
+      .main-panel.intro:not(.has-messages) :is(.attach-btn, .usage-meter) {
+        animation: slideFromLeft 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) 0.4s backwards;
+      }
+      .main-panel.intro:not(.has-messages) :is(.send-btn, .thinking-group) {
+        animation: slideFromRight 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) 0.4s backwards;
+      }
+      .main-panel.intro:not(.has-messages) .prompt-chip {
+        animation: chipIn 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) 0.5s backwards;
+      }
+      .main-panel.intro:not(.has-messages) .prompt-chip:nth-child(2) { animation-delay: 0.58s; }
+      .main-panel.intro:not(.has-messages) .prompt-chip:nth-child(3) { animation-delay: 0.66s; }
+      .main-panel.intro:not(.has-messages) .prompt-chip:nth-child(4) { animation-delay: 0.74s; }
+      .history-list li.just-added { animation: slideFromLeft 0.45s cubic-bezier(0.2, 1.2, 0.4, 1) backwards; }
+
       /* Placeholders while conversations download */
       @keyframes shimmer { to { background-position: -200% 0; } }
       .skeleton {
