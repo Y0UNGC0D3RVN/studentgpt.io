@@ -654,11 +654,14 @@ async function loadFromCloud() {
 
         if (cloud.length) {
             cloudLoading = false;
+            const shown = JSON.stringify(activeConversation()?.messages);
             conversations = cloud;
             if (!activeConversation()) activeId = conversations[0].id;
             saveConversations();
             renderHistory();
-            renderMessages({ animate: hadSkeleton }); // don't replay over the cached copy
+            // An unchanged cached chat stays put, so its entrance isn't cut short.
+            if (!hadSkeleton && JSON.stringify(activeConversation()?.messages) === shown) scrollToBottom();
+            else renderMessages({ animate: hadSkeleton });
             setSync("synced", "Synced");
         } else {
             const localChats = conversations.filter((c) => c.messages.length);
@@ -995,7 +998,7 @@ function renderMessages({ animate = true } = {}) {
     const firstAnimated = animate ? Math.max(0, rows.length - 8) : rows.length;
     rows.forEach((row, i) => {
         if (i < firstAnimated) row.style.animation = "none";
-        else row.style.animationDelay = `${(i - firstAnimated) * 45}ms`;
+        else row.style.animationDelay = `${(i - firstAnimated) * 60}ms`;
     });
     scrollToBottom();
 }

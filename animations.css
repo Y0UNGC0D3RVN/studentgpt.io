@@ -1,0 +1,46 @@
+/* Entrance animations shared by the start, log in, sign up, password reset and verify email pages.
+   Load this after the page's own <style>. The chat page has its own set in MainMenu.html. */
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(18px) scale(0.985); }
+}
+@keyframes itemIn {
+  from { opacity: 0; transform: translateY(12px); }
+}
+@keyframes navIn {
+  from { opacity: 0; transform: translateY(-16px); }
+}
+
+/* Log in, sign up, reset password, verify email */
+.auth-card,
+body > main.card {
+  animation: pageIn 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.auth-card > *,
+.auth-card > .section.active > *,
+main.card > .card-body > * {
+  animation: itemIn 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) 0.3s backwards;
+}
+.back-button-container { animation: navIn 0.45s ease backwards; }
+
+/* Start menu */
+.nav-shell { animation: navIn 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+.hero > :first-child > * {
+  animation: itemIn 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) 0.35s backwards;
+}
+.hero .preview-shell { animation: pageIn 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s backwards; }
+@media (min-width: 961px) {
+  .hero .preview-shell {
+    animation: pageIn 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s backwards,
+               floatSlow 6s ease-in-out 0.95s infinite;
+  }
+}
+
+/* Cascade: the first items arrive one after another, the rest together */
+:is(.auth-card, .auth-card > .section.active, main.card > .card-body, .hero > :first-child) > :nth-child(1) { animation-delay: 0.08s; }
+:is(.auth-card, .auth-card > .section.active, main.card > .card-body, .hero > :first-child) > :nth-child(2) { animation-delay: 0.14s; }
+:is(.auth-card, .auth-card > .section.active, main.card > .card-body, .hero > :first-child) > :nth-child(3) { animation-delay: 0.2s; }
+:is(.auth-card, .auth-card > .section.active, main.card > .card-body, .hero > :first-child) > :nth-child(4) { animation-delay: 0.26s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; }
+}
