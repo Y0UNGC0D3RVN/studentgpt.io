@@ -33,7 +33,7 @@ import {
 } from "./uploads.js";
 
 const STORAGE_KEY = "studentgpt.conversations";
-const ACTIVE_KEY = "studentgpt.activeConversation";
+const RETURN_CHAT_KEY = "studentgpt.returnChat"; // set by main-menu.js when a chat link needs sign-in first
 const THINKING_KEY = "studentgpt.thinking";
 const SELF_LIMIT_KEY = "studentgpt.selfTokenLimit";
 const SELF_LIMIT_ACK_KEY = "studentgpt.selfLimitAck";
@@ -106,6 +106,7 @@ const fileCache = new Map(); // id -> { kind, name, data?, text? }
 // ---- Conversation state ----
 let conversations = []; // [{ id, title, messages: [{role, content, attachments?, thinking?}], pinned, updatedAt }]
 let activeId = null;
+let freshId = null; // chat created on this page; the first download must not replace it
 let confirmingDeleteId = null;
 let cloudLoading = false; // first Firestore download in progress
 
@@ -587,13 +588,11 @@ function loadConversations() {
     } catch {
         conversations = [];
     }
-    activeId = readLocal(ACTIVE_KEY);
 }
 
 function saveConversations() {
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations));
-        if (activeId) localStorage.setItem(ACTIVE_KEY, activeId);
     } catch {
         // Ignore storage quota / private mode errors
     }
@@ -633,11 +632,9 @@ function deleteFromCloud(id) {
 async function loadFromCloud() {
     if (!db || !currentUid) return;
     cloudLoading = true;
-    const hadSkeleton = showSkeleton();
-    if (hadSkeleton) {
-        renderHistory();
-        renderMessages();
-    }
+    const hadSkeleton = messagesLoading();
+    if (historyLoading()) renderHistory();
+    if (hadSkeleton) renderMessages();
     try {
         const snapshot = await getDocs(query(collection(db, "users", currentUid, "conversations"), orderBy("updatedAt", "desc")));
         const cloud = [];
@@ -655,8 +652,14 @@ async function loadFromCloud() {
         if (cloud.length) {
             cloudLoading = false;
             const shown = JSON.stringify(activeConversation()?.messages);
-            conversations = cloud;
-            if (!activeConversation()) activeId = conversations[0].id;
+            const fresh = conversations.find((c) => c.id === freshId);
+            conversations = fresh ? [fresh, ...cloud.filter((c) => c.id !== freshId)] : cloud;
+            if (!activeConversation()) {
+                // The linked chat was deleted or belongs to another account.
+                createConversation({ urlMode: "replace", focus: false });
+                setSync("synced", "Synced");
+                return;
+            }
             saveConversations();
             renderHistory();
             // An unchanged cached chat stays put, so its entrance isn't cut short.
@@ -675,17 +678,20 @@ async function loadFromCloud() {
         // Still set when there was nothing to download or the download failed.
         if (cloudLoading) {
             cloudLoading = false;
-            if (hadSkeleton) {
-                renderHistory();
-                renderMessages();
-            }
+            if (activeConversation()) renderHistory();
+            else createConversation({ urlMode: "replace", focus: false });
         }
     }
 }
 
-// Placeholders are only useful when there is no cached chat to show meanwhile.
-function showSkeleton() {
+// Placeholders are only useful when there is nothing cached to show meanwhile.
+function historyLoading() {
     return cloudLoading && !conversations.some((c) => c.messages.length);
+}
+
+// True while a linked chat that is not cached on this device downloads.
+function messagesLoading() {
+    return cloudLoading && !activeConversation();
 }
 
 async function loadUserPreferences() {
@@ -708,7 +714,38 @@ function activeConversation() {
 }
 
 function newId() {
-    return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    // randomUUID needs https or localhost
+    return window.crypto?.randomUUID?.() || "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+}
+
+// ============ CHAT LINKS (MainMenu.html?c=<id>) ============
+
+function chatIdFromUrl() {
+    return new URLSearchParams(window.location.search).get("c");
+}
+
+function chatUrl(id) {
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("c", id);
+    else url.searchParams.delete("c");
+    return url.href;
+}
+
+/** Shows the open chat's link in the address bar. An empty chat has no link until its first message. */
+function updateUrl(mode = "push") {
+    const convo = activeConversation();
+    const url = chatUrl(convo?.messages.length ? convo.id : null);
+    if (url === window.location.href) return;
+    if (mode === "replace") window.history.replaceState(null, "", url);
+    else window.history.pushState(null, "", url);
+}
+
+/** Back / forward buttons */
+function openChatFromUrl() {
+    const id = chatIdFromUrl();
+    const target = id ? conversations.find((c) => c.id === id) : conversations.find((c) => !c.messages.length);
+    if (target) selectConversation(target.id, { urlMode: null });
+    else createConversation({ urlMode: "replace", focus: false });
 }
 
 function titleFrom(text) {
@@ -718,18 +755,21 @@ function titleFrom(text) {
 
 // ============ CONVERSATION MANAGEMENT ============
 
-function createConversation() {
+function createConversation({ urlMode = "push", focus = true } = {}) {
     confirmingDeleteId = null;
     cloudLoading = false;
     const convo = { id: newId(), title: "New chat", messages: [], pinned: false, updatedAt: Date.now() };
-    conversations.unshift(convo);
+    // Unused empty chats would pile up otherwise.
+    conversations = [convo, ...conversations.filter((c) => c.messages.length)];
     activeId = convo.id;
+    freshId = convo.id;
+    if (urlMode) updateUrl(urlMode);
     saveConversations();
     renderHistory();
     historyList?.querySelector("li.active")?.classList.add("just-added");
     renderMessages();
     closeMobileSidebar();
-    promptInput?.focus();
+    if (focus) promptInput?.focus();
 }
 
 function togglePinConversation(id) {
@@ -741,12 +781,13 @@ function togglePinConversation(id) {
     renderHistory();
 }
 
-function selectConversation(id) {
+function selectConversation(id, { urlMode = "push" } = {}) {
     if (id === activeId) {
         closeMobileSidebar();
         return;
     }
     activeId = id;
+    if (urlMode) updateUrl(urlMode);
     saveConversations();
     renderHistory();
     renderMessages();
@@ -762,9 +803,10 @@ function deleteConversation(id) {
     deleteFromCloud(id);
     if (activeId === id) activeId = conversations[0]?.id || null;
     if (!conversations.length) {
-        createConversation();
+        createConversation({ urlMode: "replace" });
         return;
     }
+    updateUrl("replace");
     saveConversations();
     renderHistory();
     renderMessages();
@@ -777,9 +819,16 @@ function buildHistoryItem(convo) {
     if (convo.id === activeId) li.classList.add("active");
     if (convo.pinned) li.classList.add("pinned");
 
-    const title = document.createElement("span");
+    // A real link, so a chat can be opened in a new tab or its address copied.
+    const title = document.createElement("a");
     title.className = "history-title";
     title.textContent = convo.title || t("newChat");
+    title.href = chatUrl(convo.messages.length ? convo.id : null);
+    title.draggable = false;
+    title.addEventListener("click", (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey) event.stopPropagation(); // new tab / window
+        else event.preventDefault(); // the row's click handler opens it here
+    });
     li.appendChild(title);
 
     const actions = document.createElement("span");
@@ -837,7 +886,7 @@ function renderHistory() {
     historyList.innerHTML = "";
     if (pinnedList) pinnedList.innerHTML = "";
 
-    if (showSkeleton()) {
+    if (historyLoading()) {
         historyList.innerHTML = [78, 60, 88, 52, 70]
             .map((w) => `<li class="history-skeleton" aria-hidden="true"><span class="skeleton" style="width:${w}%"></span></li>`)
             .join("");
@@ -1003,7 +1052,7 @@ function renderMessages({ animate = true } = {}) {
         ? composerBox.getBoundingClientRect().top
         : null;
     messagesEl.innerHTML = "";
-    const loading = showSkeleton();
+    const loading = messagesLoading();
     messagesEl.setAttribute("aria-busy", String(loading));
     if (loading) {
         mainPanel?.classList.add("has-messages");
@@ -1102,7 +1151,7 @@ async function sendMessage() {
 
     let convo = activeConversation();
     if (!convo) {
-        createConversation();
+        createConversation({ urlMode: "replace" });
         convo = activeConversation();
     }
     if (cloudLoading) {
@@ -1121,6 +1170,7 @@ async function sendMessage() {
     const userMessage = { role: "user", content: text };
     if (attachments.length) userMessage.attachments = attachments;
     convo.messages.push(userMessage);
+    updateUrl("replace");
     if (convo.messages.filter((m) => m.role === "user").length === 1) {
         convo.title = titleFrom(text || attachments[0]?.name || "New chat");
     }
@@ -1272,13 +1322,25 @@ async function sendMessage() {
 
 function initConversations() {
     loadConversations();
-    if (!conversations.length) {
-        createConversation();
-    } else {
-        if (!activeConversation()) activeId = conversations[0].id;
-        renderHistory();
-        renderMessages();
+    let linkedId = chatIdFromUrl();
+    try {
+        linkedId = linkedId || sessionStorage.getItem(RETURN_CHAT_KEY);
+        sessionStorage.removeItem(RETURN_CHAT_KEY);
+    } catch {
+        // storage blocked: only the address bar counts
     }
+    window.addEventListener("popstate", openChatFromUrl);
+
+    if (!linkedId) {
+        createConversation({ urlMode: null, focus: false });
+        return;
+    }
+    // Open the linked chat; if it is not cached here, loadFromCloud() finds it.
+    activeId = linkedId;
+    window.history.replaceState(null, "", chatUrl(linkedId));
+    conversations = conversations.filter((c) => c.messages.length);
+    renderHistory();
+    renderMessages();
 }
 
 function setThinkingLevel(level) {
@@ -1377,7 +1439,7 @@ function init() {
     initComposerExtras();
     setInputEnabled(false);
 
-    newChatButton?.addEventListener("click", createConversation);
+    newChatButton?.addEventListener("click", () => createConversation());
     sendButton?.addEventListener("click", sendMessage);
 
     promptInput?.addEventListener("input", autoResizeInput);
